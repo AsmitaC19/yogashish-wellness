@@ -1,0 +1,14 @@
+# Node modules (both client & server)
+yogashish-wellness-frontend/node_modules/
+yogashish-wellness-backend/node_modules/
+
+# Build folders
+client/build/
+dist/
+
+# Logs
+*.log
+
+# OS & editor
+.DS_Store
+.vscode/
