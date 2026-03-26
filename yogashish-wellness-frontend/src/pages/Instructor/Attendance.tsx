@@ -29,7 +29,7 @@ interface ClassData {
   _id: string;
   name: string;
   day: string;
-  time: string;
+  time: string; // Supports: "HH:mm", "HH:mm:ss", "10:30 AM", etc.
 }
 
 const BACKEND_URL = "http://localhost:5000";
@@ -40,22 +40,57 @@ const Attendance = () => {
   const [classes, setClasses] = useState<ClassData[]>([]);
   const attendanceByClassRef = useRef<Record<string, Student[]>>({});
 
-  const days = [
-    "Sunday",
-    "Monday",
-    "Tuesday",
-    "Wednesday",
-    "Thursday",
-    "Friday",
-    "Saturday",
-  ];
-
-  const today = days[new Date().getDay()];
-
   const selectedClassData = classes.find((c) => c._id === selectedClass);
 
-  const isClassToday = selectedClassData?.day === today;
+  // Map day names to index
+  const dayMap: Record<string, number> = {
+    sunday: 0,
+    monday: 1,
+    tuesday: 2,
+    wednesday: 3,
+    thursday: 4,
+    friday: 5,
+    saturday: 6,
+  };
 
+  const todayIndex = new Date().getDay();
+  const classDayIndex = selectedClassData?.day
+    ? dayMap[selectedClassData.day.trim().toLowerCase()]
+    : null;
+
+  const isSameDay = classDayIndex !== null && classDayIndex === todayIndex;
+
+  // ✅ Time-safe check (future or past)
+  const isClassTimeValid = () => {
+    if (!selectedClassData?.time) return false;
+
+    const now = new Date();
+    const nowMinutes = now.getHours() * 60 + now.getMinutes();
+
+    let hours = 0;
+    let minutes = 0;
+
+    const timeStr = selectedClassData.time.trim();
+
+    // Handle "HH:mm" or "HH:mm:ss"
+    if (timeStr.includes(":")) {
+      const parts = timeStr.split(":").map(Number);
+      hours = parts[0];
+      minutes = parts[1] || 0;
+    }
+
+    // Handle "AM/PM"
+    if (timeStr.toLowerCase().includes("pm") && hours < 12) hours += 12;
+    if (timeStr.toLowerCase().includes("am") && hours === 12) hours = 0;
+
+    const classMinutes = hours * 60 + minutes;
+
+    return nowMinutes <= classMinutes;
+  };
+
+  const canMarkAttendance = isSameDay && isClassTimeValid();
+
+  // Fetch classes
   useEffect(() => {
     fetch(`${BACKEND_URL}/api/attendance/classes`)
       .then((res) => res.json())
@@ -63,24 +98,23 @@ const Attendance = () => {
       .catch((err) => console.error(err));
   }, []);
 
+  // Fetch students for selected class
   useEffect(() => {
-    if (!selectedClass) return;
+    if (!selectedClass || !canMarkAttendance) return;
 
     if (attendanceByClassRef.current[selectedClass]) {
       setStudents(attendanceByClassRef.current[selectedClass]);
       return;
     }
 
-    if (isClassToday) {
-      fetch(`${BACKEND_URL}/api/attendance/${selectedClass}`)
-        .then((res) => res.json())
-        .then((data) => {
-          setStudents(data.students);
-          attendanceByClassRef.current[selectedClass] = data.students;
-        })
-        .catch((err) => console.error(err));
-    }
-  }, [isClassToday, selectedClass]);
+    fetch(`${BACKEND_URL}/api/attendance/${selectedClass}`)
+      .then((res) => res.json())
+      .then((data) => {
+        setStudents(data.students);
+        attendanceByClassRef.current[selectedClass] = data.students;
+      })
+      .catch((err) => console.error(err));
+  }, [selectedClass, canMarkAttendance]);
 
   const toggleAttendance = (id: string) => {
     setStudents((prev) => {
@@ -119,12 +153,9 @@ const Attendance = () => {
 
       if (!res.ok) throw new Error("Failed to save attendance");
 
-      const data = await res.json();
-
       attendanceByClassRef.current[selectedClass] = students;
 
       const presentCount = students.filter((s) => s.present).length;
-
       toast.success(
         `Attendance saved: ${presentCount}/${students.length} present`,
       );
@@ -152,6 +183,7 @@ const Attendance = () => {
         </p>
       </div>
 
+      {/* Select Class */}
       <Card>
         <CardHeader>
           <CardTitle>Select Class</CardTitle>
@@ -175,16 +207,21 @@ const Attendance = () => {
         </CardContent>
       </Card>
 
+      {/* Attendance Section */}
       {selectedClass && (
         <>
-          {!isClassToday && (
+          {!selectedClassData ? (
+            <div className="p-4 border rounded-lg">Loading class data...</div>
+          ) : !isSameDay ? (
             <div className="p-4 border rounded-lg bg-yellow-50 text-yellow-800">
               Attendance cannot be marked today. This class is scheduled on{" "}
-              {selectedClassData?.day}.
+              {selectedClassData.day}.
             </div>
-          )}
-
-          {isClassToday && (
+          ) : !isClassTimeValid() ? (
+            <div className="p-4 border rounded-lg bg-red-50 text-red-800">
+              Attendance cannot be marked. Class time has already passed.
+            </div>
+          ) : (
             <Card>
               <CardHeader>
                 <div className="flex items-center justify-between">
@@ -224,14 +261,12 @@ const Attendance = () => {
                             }
                           />
 
-                          <div>
-                            <label
-                              htmlFor={`student-${student._id}`}
-                              className="font-medium cursor-pointer"
-                            >
-                              {student.name}
-                            </label>
-                          </div>
+                          <label
+                            htmlFor={`student-${student._id}`}
+                            className="font-medium cursor-pointer"
+                          >
+                            {student.name}
+                          </label>
                         </div>
 
                         <span
@@ -256,7 +291,7 @@ const Attendance = () => {
               Cancel
             </Button>
 
-            <Button onClick={handleSave} disabled={!isClassToday}>
+            <Button onClick={handleSave} disabled={!canMarkAttendance}>
               Save Attendance
             </Button>
           </div>

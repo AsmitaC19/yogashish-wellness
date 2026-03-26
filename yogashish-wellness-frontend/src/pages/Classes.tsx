@@ -1,86 +1,140 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { useEffect, useState } from "react";
 import Navbar from "../components/Navbar";
 import { Card, CardContent } from "../components/ui/card";
 import { Button } from "../components/ui/button";
-import {
-  Clock,
-  Users,
-  Flame,
-  Leaf,
-  Sun,
-  Moon,
-  Heart,
-  Wind,
-} from "lucide-react";
+import { Clock, Users } from "lucide-react";
+import { useNavigate } from "react-router-dom";
+import { useSubscription } from "@/contexts/SubscriptionContext";
+import { toast } from "sonner";
+
+interface ClassType {
+  _id: string;
+  name: string;
+  description: string;
+  time: string;
+  duration: string;
+  instructor: string;
+  level: string;
+  capacity: number;   
+  booked: number;     
+}
 
 const Classes = () => {
-  const classes = [
-    {
-      name: "Morning Flow",
-      description:
-        "Start your day with gentle movements and sun salutations to awaken body and mind.",
-      time: "6:00 AM",
-      duration: "60 min",
-      instructor: "Maya",
-      level: "All Levels",
-      spots: 8,
-      icon: Sun,
-    },
-    {
-      name: "Power Vinyasa",
-      description:
-        "Dynamic, strength-building practice linking breath with challenging poses.",
-      time: "9:00 AM",
-      duration: "75 min",
-      instructor: "Alex",
-      level: "Intermediate",
-      spots: 4,
-      icon: Flame,
-    },
-    {
-      name: "Gentle Hatha",
-      description:
-        "Slower-paced practice focusing on alignment and relaxation.",
-      time: "11:00 AM",
-      duration: "60 min",
-      instructor: "Sarah",
-      level: "Beginner",
-      spots: 12,
-      icon: Leaf,
-    },
-    {
-      name: "Breathwork & Meditation",
-      description:
-        "Pranayama techniques and guided meditation for inner peace.",
-      time: "1:00 PM",
-      duration: "45 min",
-      instructor: "Maya",
-      level: "All Levels",
-      spots: 15,
-      icon: Wind,
-    },
-    {
-      name: "Yin Yoga",
-      description:
-        "Deep stretching practice holding poses to release tension and increase flexibility.",
-      time: "4:00 PM",
-      duration: "75 min",
-      instructor: "Sarah",
-      level: "All Levels",
-      spots: 10,
-      icon: Heart,
-    },
-    {
-      name: "Evening Restore",
-      description:
-        "Unwind with restorative poses and relaxation to prepare for peaceful sleep.",
-      time: "7:00 PM",
-      duration: "60 min",
-      instructor: "Alex",
-      level: "All Levels",
-      spots: 6,
-      icon: Moon,
-    },
-  ];
+  const [classes, setClasses] = useState<ClassType[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [bookedClassIds, setBookedClassIds] = useState<string[]>([]);
+
+  const navigate = useNavigate();
+  const user = JSON.parse(localStorage.getItem("user") || "null");
+
+  const { currentPlan, setCurrentPlan } = useSubscription();
+
+  useEffect(() => {
+    const fetchClasses = async () => {
+      try {
+        const res = await fetch("http://localhost:5000/api/classes");
+        const data = await res.json();
+        setClasses(data);
+      } catch (err) {
+        console.error("Failed to fetch classes:", err);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchClasses();
+  }, []);
+
+  const fetchBookings = async () => {
+    if (!user?.id) return;
+
+    try {
+      const res = await fetch(
+        `http://localhost:5000/api/bookings/${user.id}`
+      );
+      const data = await res.json();
+
+      const ids = data
+        .flatMap((b: any) => b.classes ?? [])
+        .filter(Boolean);
+
+      setBookedClassIds(ids);
+    } catch (err) {
+      console.error("Failed to fetch bookings:", err);
+    }
+  };
+
+  useEffect(() => {
+    fetchBookings();
+  }, [user?.id]);
+
+  if (loading)
+    return <p className="text-center mt-20">Loading classes...</p>;
+
+  const handleBook = (cls: ClassType) => {
+    if (!user) {
+      navigate("/login");
+    } else {
+      handleBookIfLoggedIn(cls._id, cls.name);
+    }
+  };
+
+  const handleBookIfLoggedIn = async (
+    id: string,
+    className: string
+  ) => {
+    if (!user?.id) return toast.error("Student not logged in");
+
+    if (!currentPlan) {
+      return toast.error("No active yoga plan");
+    }
+
+    if (currentPlan.status !== "active") {
+      return toast.error("Your yoga plan is expired");
+    }
+
+    if (
+      currentPlan.remainingClasses !== "unlimited" &&
+      currentPlan.remainingClasses <= 0
+    ) {
+      return toast.error("No classes left in your plan");
+    }
+
+    if (bookedClassIds.includes(id)) {
+      return toast.error("You already booked this class");
+    }
+
+    try {
+      const res = await fetch(
+        `http://localhost:5000/api/classes/book/${id}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            studentId: user.id,
+            studentName: user.name,
+          }),
+        }
+      );
+
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.message || "Booking failed");
+
+      toast.success(`Booked ${className} successfully!`);
+
+      await fetchBookings();
+
+      if (currentPlan.remainingClasses !== "unlimited") {
+        setCurrentPlan({
+          ...currentPlan,
+          remainingClasses: data.remainingClasses,
+        });
+      }
+    } catch (error: any) {
+      toast.error(error.message || "Booking failed");
+    }
+  };
 
   return (
     <div className="min-h-screen bg-background">
@@ -93,60 +147,74 @@ const Classes = () => {
               Our Classes
             </h1>
             <p className="text-lg text-muted-foreground max-w-2xl mx-auto">
-              Discover the perfect class for your practice. From energizing
-              flows to peaceful restoration, we have something for everyone.
+              Discover the perfect class for your practice.
             </p>
           </div>
 
           <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {classes.map((cls, index) => (
-              <Card
-                key={cls.name}
-                className="border-border hover:shadow-lg transition-all duration-300 overflow-hidden group animate-fade-in"
-                style={{ animationDelay: `${index * 0.1}s` }}
-              >
-                <CardContent className="p-6">
-                  <div className="flex items-center justify-between mb-4">
-                    <div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center group-hover:bg-primary/20 transition-colors">
-                      <cls.icon className="w-6 h-6 text-primary" />
-                    </div>
-                    <span className="text-sm font-medium text-primary">
-                      {cls.time}
-                    </span>
-                  </div>
+            {classes.map((cls) => {
+              const isBooked = bookedClassIds.includes(cls._id);
+              const isFull = cls.booked >= cls.capacity; // ✅ added
 
-                  <h3 className="text-xl font-serif font-semibold text-foreground mb-2">
-                    {cls.name}
-                  </h3>
-                  <p className="text-sm text-muted-foreground mb-4 line-clamp-2">
-                    {cls.description}
-                  </p>
-
-                  <div className="flex items-center gap-4 text-sm text-muted-foreground mb-4">
-                    <span className="flex items-center gap-1">
-                      <Clock className="w-4 h-4" />
-                      {cls.duration}
-                    </span>
-                    <span className="flex items-center gap-1">
-                      <Users className="w-4 h-4" />
-                      {cls.spots} spots
-                    </span>
-                  </div>
-
-                  <div className="flex items-center justify-between pt-4 border-t border-border">
-                    <div>
-                      <p className="text-sm font-medium text-foreground">
-                        with {cls.instructor}
-                      </p>
-                      <span className="inline-block text-xs px-2 py-1 rounded-full bg-sage-light text-primary mt-1">
-                        {cls.level}
+              return (
+                <Card
+                  key={cls._id}
+                  className="border-border hover:shadow-lg transition-all duration-300"
+                >
+                  <CardContent className="p-6">
+                    <div className="flex justify-between mb-4">
+                      <span className="text-sm text-primary">
+                        {cls.time}
                       </span>
                     </div>
-                    <Button size="sm">Book</Button>
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
+
+                    <h3 className="text-xl font-semibold mb-2">
+                      {cls.name}
+                    </h3>
+
+                    <p className="text-sm text-muted-foreground mb-4">
+                      {cls.description}
+                    </p>
+
+                    <div className="flex gap-4 text-sm mb-4">
+                      <span className="flex items-center gap-1">
+                        <Clock className="w-4 h-4" />
+                        {cls.duration}
+                      </span>
+
+                      {/* ✅ UPDATED SLOTS DISPLAY */}
+                      <span className="flex items-center gap-1">
+                        <Users className="w-4 h-4" />
+                        {cls.booked}/{cls.capacity} spots
+                      </span>
+                    </div>
+
+                    <div className="flex justify-between items-center border-t pt-4">
+                      <div>
+                        <p className="text-sm font-medium">
+                          {cls.instructor}
+                        </p>
+                        <span className="text-xs bg-gray-100 px-2 py-1 rounded">
+                          {cls.level}
+                        </span>
+                      </div>
+
+                      <Button
+                        size="sm"
+                        onClick={() => handleBook(cls)}
+                        disabled={isBooked || isFull} // ✅ updated
+                      >
+                        {isBooked
+                          ? "Booked"
+                          : isFull
+                          ? "Full"
+                          : "Book"}
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
+              );
+            })}
           </div>
         </div>
       </main>

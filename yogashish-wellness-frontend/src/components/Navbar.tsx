@@ -11,6 +11,7 @@ const Navbar = () => {
 
   const handleLogout = () => {
     logout();
+    localStorage.clear();
     navigate('/');
   };
 
@@ -46,8 +47,8 @@ const Navbar = () => {
             
             {isAuthenticated ? (
               <div className="flex items-center gap-4">
-                <Link to={getDashboardLink()}>
-                  <Button variant="ghost" className='text-lg'>Dashboard</Button>
+                <Link to={getDashboardLink()}>Dashboard
+                  {/* <Button variant="ghost" className='text-lg'>Dashboard</Button> */}
                 </Link>
                 <Button variant="outline" className='text-lg' onClick={handleLogout}>
                   Sign Out

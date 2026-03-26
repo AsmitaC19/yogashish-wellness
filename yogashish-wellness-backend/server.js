@@ -18,6 +18,7 @@ import paymentRoutes from "./routes/payment.routes.js";
 import generateMonthlyPaymentsReport from "./controllers/report.controller.js";
 import cron from "node-cron";
 
+
 const app = express();
 const PORT = process.env.PORT || 5000;
 

@@ -31,6 +31,8 @@ const About = () => {
     },
   ];
 
+  const user = JSON.parse(localStorage.getItem("user") || "null");
+
   return (
     <div className="min-h-screen bg-background">
       <Navbar />
@@ -92,9 +94,12 @@ const About = () => {
               and inspiring yoga practices. We believe yoga is for everybody and
               every body.
             </p>
-            <Link to="/login">
-              <Button size="lg">Join Our Community</Button>
-            </Link>
+
+            {!user && (
+              <Link to="/login">
+                <Button size="lg">Join Our Community</Button>
+              </Link>
+            )}
           </div>
         </section>
       </main>

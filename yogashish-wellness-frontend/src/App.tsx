@@ -54,8 +54,8 @@ const App = () => (
                   </ProtectedRoute>
                 }
               >
-                <Route index element={<StudentDashboard />} />
-                <Route path="dashboard" element={<StudentDashboard />} />
+                <Route index path="dashboard" element={<StudentDashboard />} />
+                {/* <Route path="dashboard" element={<StudentDashboard />} /> */}
                 <Route path="bookings" element={<Bookings />} />
                 <Route path="feedback" element={<StudentFeedback />} />
                 <Route path="schedule" element={<StudentSchedule />} />
@@ -70,8 +70,8 @@ const App = () => (
                   </ProtectedRoute>
                 }
               >
-                <Route index element={<InstructorDashboard />} />
-                <Route path="dashboard" element={<InstructorDashboard />} />
+                <Route index path="dashboard" element={<InstructorDashboard />} />
+                {/* <Route path="dashboard" element={<InstructorDashboard />} /> */}
                 <Route path="attendance" element={<Attendance />} />
                 <Route path="feedback" element={<InstructorFeedback />} />
                 <Route path="schedule" element={<InstructorSchedule />} />
@@ -85,8 +85,8 @@ const App = () => (
                   </ProtectedRoute>
                 }
               >
-                <Route index element={<AdminDashboard />} />
-                <Route path="dashboard" element={<AdminDashboard />} />
+                <Route index path="dashboard" element={<AdminDashboard />} />
+                {/* <Route path="dashboard" element={<AdminDashboard />} /> */}
                 <Route path="users" element={<Users />} />
                 <Route path="memberships" element={<Memberships />} />
                 <Route path="payments" element={<Payments />} />
